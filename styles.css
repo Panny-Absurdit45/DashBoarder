@@ -1,0 +1,154 @@
+/* ==========================================================================
+   DASHBOARDER SYSTEM VARIABLES & PALETTES
+   ========================================================================== */
+
+/* 1. Definizione Palette Cromatiche */
+.dashboard-root[data-theme="blue"], [data-widget-color="blue"] {
+  --theme-primary: #008AFF;
+  --theme-secondary: #81C5FF;
+}
+.dashboard-root[data-theme="magenta"], [data-widget-color="magenta"] {
+  --theme-primary: #FF0067;
+  --theme-secondary: #FFB3B3;
+}
+.dashboard-root[data-theme="green"], [data-widget-color="green"] {
+  --theme-primary: #65FF00;
+  --theme-secondary: #B8FF8A;
+}
+.dashboard-root[data-theme="yellow"], [data-widget-color="yellow"] {
+  --theme-primary: #FFBD00;
+  --theme-secondary: #FFD900;
+}
+.dashboard-root[data-theme="purple"], [data-widget-color="purple"] {
+  --theme-primary: #A200FF;
+  --theme-secondary: #D284FF;
+}
+.dashboard-root[data-theme="grey"], [data-widget-color="grey"] {
+  --theme-primary: #9F9F9F;
+  --theme-secondary: #BDBDBD;
+}
+
+/* Base Fallback */
+.dashboard-root {
+  --theme-primary: #008AFF;
+  --theme-secondary: #81C5FF;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 9999;
+  background-color: var(--background-primary);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   GRID LAYOUT ENGINE (10 COLONNE x 5 RIGHE)
+   ========================================================================== */
+
+.dashboard-grid-container {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  gap: 12px;
+  padding: 16px;
+  flex-grow: 1;
+  height: calc(100vh - 48px); /* Riserva spazio per la barra di stato */
+  box-sizing: border-box;
+}
+
+.dashboard-grid-slot {
+  border: 2px dashed rgba(255, 255, 255, 0.15);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.dashboard-grid-slot.slot-hover {
+  border-color: var(--theme-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* ==========================================================================
+   WIDGET COMPONENTS
+   ========================================================================== */
+
+.dashboard-widget {
+  border-radius: 20px;
+  border: 3px solid #000000;
+  background-color: var(--theme-secondary);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  box-sizing: border-box;
+  position: relative;
+  user-select: none;
+}
+
+/* Widget: Second Brain Gemini */
+.widget-gemini-brain {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+.widget-gemini-brain .gemini-logo-btn {
+  width: 56px;
+  height: 56px;
+  cursor: pointer;
+  fill: var(--theme-primary);
+  transition: transform 0.15s ease;
+}
+.widget-gemini-brain .gemini-logo-btn:hover {
+  transform: scale(1.1);
+}
+.widget-gemini-brain .prompt-input {
+  width: 100%;
+  border-radius: 24px;
+  border: 2px solid #000000;
+  padding: 8px 16px;
+  background: #FFFFFF;
+  color: #000000;
+  font-weight: 500;
+  outline: none;
+}
+
+/* ==========================================================================
+   BARRA DI STATO (BOTTOM BAR)
+   ========================================================================== */
+
+.dashboard-status-bar {
+  height: 48px;
+  background-color: var(--theme-primary);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  font-weight: bold;
+  box-shadow: 0 -4px 12px rgba(0,0,0,0.15);
+}
+.dashboard-status-bar .toggle-chevron {
+  cursor: pointer;
+  font-size: 20px;
+}
+
+/* ==========================================================================
+   MENU CONTESTUALE / MODALE DI CONFIGURAZIONE
+   ========================================================================== */
+
+.dashboard-config-modal {
+  background-color: var(--theme-secondary);
+  border: 3px solid var(--theme-primary);
+}
+.dashboard-config-modal .btn-action {
+  background-color: var(--theme-primary);
+  color: #FFFFFF;
+  border: none;
+}

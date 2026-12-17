@@ -1,0 +1,9 @@
+{
+  "id": "dashboarder-gemini-shell",
+  "name": "DashBoarder Shell & Gemini Brain Engine",
+  "version": "1.0.0",
+  "minAppVersion": "1.4.0",
+  "description": "Sostituzione completa dell'interfaccia di Obsidian con un layout a griglia 10x5, widget personalizzati e hub di elaborazione semantica integrato con Gemini.",
+  "author": "User",
+  "isDesktopOnly": true
+}
