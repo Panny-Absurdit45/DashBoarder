@@ -2566,7 +2566,7 @@ class DashBoarderPlugin extends obsidian.Plugin {
             VIEW_TYPE_DASHBOARD,
             (leaf) => new DashboardShellView(leaf, this)
         );
-        this.addRibbonIcon('layout-grid', 'Apri DashBoarder Shell', () => {
+        this.addRibbonIcon('layout-grid', 'Open DashBoarder', () => {
             this.activateView();
         });
     }
