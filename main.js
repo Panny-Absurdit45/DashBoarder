@@ -21,8 +21,7 @@ const WIDGET_TYPES = [
     { id: 'new-window', label: 'Open New Window', icon: '🪟' },
     { id: 'open-file', label: 'Configure File Opener Button', icon: '📄' },
     { id: 'run-code', label: 'Configure Code Runner Button', icon: '⚙️' },
-    { id: 'search-bar', label: 'Open Search Bar', icon: '🔍' },
-    { id: 'gemini-brain', label: 'Configure Second Brain Gemini Widget', icon: '✨' }
+    { id: 'search-bar', label: 'Open Search Bar', icon: '🔍' }
 ];
 
 const FILE_TYPE_OPTIONS = [
@@ -47,12 +46,12 @@ const CODE_TYPE_OPTIONS = [
 const CODE_TYPE_GLYPHS = { json: '{ }', yaml: 'YML', js: 'JS', py: 'PY', html: '<>', css: '#' };
 const CODE_RUNNERS = { py: 'python', js: 'node' };
 const CODE_BOILERPLATE = {
-    py: '# Nuovo script Python\n',
-    js: '// Nuovo script JavaScript\nconsole.log("Hello DashBoarder");\n',
+    py: '# New Python script\n',
+    js: '// New JavaScript script\nconsole.log("Hello DashBoarder");\n',
     json: '{\n\n}\n',
-    yaml: '# Nuovo file YAML\n',
+    yaml: '# New YAML file\n',
     html: '<!DOCTYPE html>\n<html>\n<head><title>New file</title></head>\n<body>\n\n</body>\n</html>\n',
-    css: '/* Nuovo foglio di stile */\n'
+    css: '/* New stylesheet */\n'
 };
 
 const TEXT_EXTENSIONS = ['md', 'json', 'yaml', 'yml', 'js', 'py', 'html', 'css', 'txt'];
@@ -65,9 +64,7 @@ const MAX_HISTORY_ENTRIES = 50;
 // default iniziali quando si configurano nuovi widget.
 // ==========================================================================
 const DEFAULT_PLUGIN_SETTINGS = {
-    defaultTemplateFolder: 'Vault/Templates_01',
-    defaultRawFolder: '00_RAW',
-    defaultWikiFolder: '01_WIKI',
+    defaultTemplateFolder: 'Templates',
     defaultTheme: 'blue'
 };
 
@@ -77,6 +74,37 @@ const SEARCH_CATEGORY_OPTIONS = [
     { id: 'code', label: 'Code', exts: ['json', 'yaml', 'yml', 'js', 'py', 'html', 'css'] },
     { id: 'images', label: 'Images', exts: ['jpg', 'jpeg', 'png', 'webp', 'gif'] }
 ];
+
+class ConfirmModal extends obsidian.Modal {
+    constructor(app, message, onResolve) {
+        super(app);
+        this.message = message;
+        this.onResolve = onResolve;
+        this.resolved = false;
+    }
+    onOpen() {
+        this.contentEl.createEl('p', { text: this.message });
+        const row = this.contentEl.createDiv({ cls: 'modal-button-container' });
+        const ok = row.createEl('button', { text: 'Confirm', cls: 'mod-warning' });
+        const cancel = row.createEl('button', { text: 'Cancel' });
+        ok.addEventListener('click', () => this.finish(true));
+        cancel.addEventListener('click', () => this.finish(false));
+    }
+    finish(value) {
+        if (this.resolved) return;
+        this.resolved = true;
+        this.onResolve(value);
+        this.close();
+    }
+    onClose() {
+        this.contentEl.empty();
+        if (!this.resolved) { this.resolved = true; this.onResolve(false); }
+    }
+}
+
+function confirmAction(app, message) {
+    return new Promise((resolve) => new ConfirmModal(app, message, resolve).open());
+}
 
 class DashboardShellView extends obsidian.ItemView {
     constructor(leaf, plugin) {
@@ -101,11 +129,28 @@ class DashboardShellView extends obsidian.ItemView {
     }
 
     getViewType() { return VIEW_TYPE_DASHBOARD; }
-    getDisplayText() { return 'DashBoarder Shell'; }
+    getDisplayText() { return 'DashBoarder'; }
+    getIcon() { return 'layout-grid'; }
+
+    getVaultBasePath() {
+        const adapter = this.app.vault.adapter;
+        return adapter instanceof obsidian.FileSystemAdapter ? adapter.getBasePath() : null;
+    }
 
     async onOpen() {
         await this.loadConfigFromVault();
         this.renderLayout();
+    }
+
+    async onClose() {
+        if (this._searchOutsideClick) {
+            document.removeEventListener('mousedown', this._searchOutsideClick);
+            this._searchOutsideClick = null;
+        }
+        if (this._flyoutOutsideClick) {
+            document.removeEventListener('mousedown', this._flyoutOutsideClick);
+            this._flyoutOutsideClick = null;
+        }
     }
 
     // ======================================================================
@@ -334,27 +379,26 @@ class DashboardShellView extends obsidian.ItemView {
             height: '6px', cursor: 'ns-resize', backgroundColor: 'transparent'
         });
 
-        let isResizing = false, startY = 0, startHeight = 0;
-        resizeHandle.addEventListener('mousedown', (e) => {
-            isResizing = true;
-            startY = e.clientY;
-            startHeight = statusBar.offsetHeight;
-            document.body.style.cursor = 'ns-resize';
-        });
-        window.addEventListener('mousemove', (e) => {
-            if (!isResizing) return;
+        let startY = 0, startHeight = 0;
+        const onMove = (e) => {
             const deltaY = startY - e.clientY;
             const newHeight = Math.max(24, Math.min(300, startHeight + deltaY));
             statusBar.style.height = `${newHeight}px`;
             gridContainer.style.height = `calc(100% - ${newHeight}px)`;
             this.state.statusBarHeight = newHeight;
-        });
-        window.addEventListener('mouseup', async () => {
-            if (isResizing) {
-                isResizing = false;
-                document.body.style.cursor = 'default';
-                await this.saveConfigToVault();
-            }
+        };
+        const onUp = async () => {
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onUp);
+            document.body.style.cursor = 'default';
+            await this.saveConfigToVault();
+        };
+        resizeHandle.addEventListener('mousedown', (e) => {
+            startY = e.clientY;
+            startHeight = statusBar.offsetHeight;
+            document.body.style.cursor = 'ns-resize';
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
         });
 
         const occupiedCells = this.state.widgets.reduce((sum, w) => sum + (w.bounds.w * w.bounds.h), 0);
@@ -386,9 +430,7 @@ class DashboardShellView extends obsidian.ItemView {
     // RENDER WIDGET PIAZZATI
     // ======================================================================
     renderWidget(container, config) {
-        const theme = config.type === 'gemini-brain'
-            ? this.resolveTheme(this.state.activeTheme)
-            : this.resolveTheme(config.color);
+        const theme = this.resolveTheme(config.color);
         const widgetEl = container.createDiv();
         Object.assign(widgetEl.style, {
             gridColumn: `${config.bounds.x + 1} / span ${config.bounds.w}`,
@@ -407,9 +449,7 @@ class DashboardShellView extends obsidian.ItemView {
             position: 'relative'
         });
 
-        if (config.type === 'gemini-brain') {
-            this.buildGeminiWidget(widgetEl, config);
-        } else if (config.type === 'open-file') {
+        if (config.type === 'open-file') {
             this.buildOpenFileWidget(widgetEl, config);
         } else if (config.type === 'run-code') {
             this.buildRunCodeWidget(widgetEl, config);
@@ -450,7 +490,7 @@ class DashboardShellView extends obsidian.ItemView {
         const s = config.settings || {};
         if (s.targetWindowId) {
             const exists = this.state.widgets.some(w => w.id === s.targetWindowId && w.type === 'new-window');
-            if (!exists) issues.push('La Finestra assegnata non esiste piu\'.');
+            if (!exists) issues.push('The assigned Window no longer exists.');
         }
         if (config.type === 'open-file' || config.type === 'run-code') {
             if (s.destinationFolder && !this.app.vault.getAbstractFileByPath(s.destinationFolder.replace(/\/+$/, ''))) {
@@ -461,11 +501,6 @@ class DashboardShellView extends obsidian.ItemView {
             const tplPath = `${s.templateFolder}/${s.templateName}.md`;
             if (!this.app.vault.getAbstractFileByPath(tplPath)) {
                 issues.push(`Template not found: ${tplPath}`);
-            }
-        }
-        if (config.type === 'gemini-brain' && s.scriptPath) {
-            if (!this.findScriptInVault(s.scriptPath)) {
-                issues.push(`Script not found in vault: ${s.scriptPath}`);
             }
         }
         return issues;
@@ -639,14 +674,14 @@ class DashboardShellView extends obsidian.ItemView {
         );
         clone.bounds = { x: placement.x, y: placement.y, w: config.bounds.w, h: config.bounds.h };
         this.state.widgets.push(clone);
-        this.pushHistoryEntry(`Widget duplicato: ${config.type}${config.customName ? ` ("${config.customName}")` : ''}`);
+        this.pushHistoryEntry(`Widget duplicated: ${config.type}${config.customName ? ` ("${config.customName}")` : ''}`);
         await this.saveConfigToVault();
         this.renderLayout();
         new obsidian.Notice('Widget duplicated.');
     }
 
     async deleteWidget(config) {
-        if (!confirm(`Eliminare il widget "${config.customName || config.type}"? L'azione non è reversibile.`)) return;
+        if (!(await confirmAction(this.app, `Delete the widget "${config.customName || config.type}"? This cannot be undone.`))) return;
         const idx = this.state.widgets.findIndex(w => w.id === config.id);
         if (idx === -1) return;
         this.state.widgets.splice(idx, 1);
@@ -656,177 +691,10 @@ class DashboardShellView extends obsidian.ItemView {
                 w.settings.targetWindowId = null;
             }
         });
-        this.pushHistoryEntry(`Widget eliminato: ${config.type}${config.customName ? ` ("${config.customName}")` : ''}`);
+        this.pushHistoryEntry(`Widget deleted: ${config.type}${config.customName ? ` ("${config.customName}")` : ''}`);
         await this.saveConfigToVault();
         this.renderLayout();
         new obsidian.Notice('Widget deleted.');
-    }
-
-    buildGeminiWidget(parent, config) {
-        config.settings = config.settings || {};
-        const pd = this.plugin?.settings || DEFAULT_PLUGIN_SETTINGS;
-        if (!config.settings.scriptPath) config.settings.scriptPath = 'gemini_brain.py';
-        if (!config.settings.rawFolderPath) config.settings.rawFolderPath = pd.defaultRawFolder || '00_RAW';
-        if (!config.settings.wikiFolderPath) config.settings.wikiFolderPath = pd.defaultWikiFolder || '01_WIKI';
-
-        const isExpanded = (config.bounds.w * config.bounds.h) > 1;
-
-        parent.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-            parent.style.outline = '3px dashed #000000';
-        });
-        parent.addEventListener('dragleave', () => { parent.style.outline = 'none'; });
-        parent.addEventListener('drop', async (e) => {
-            e.preventDefault();
-            parent.style.outline = 'none';
-            const filePath = e.dataTransfer?.getData('text/plain');
-            if (filePath) await this.moveFileToRawFolder(config, filePath);
-        });
-
-        const logoContainer = parent.createDiv();
-        logoContainer.style.textAlign = 'center';
-        logoContainer.innerHTML = `
-            <svg style="width:48px; height:48px; fill:#008AFF; cursor:pointer;" viewBox="0 0 24 24">
-                <path d="M12 0L14.59 9.41L24 12L14.59 14.59L12 24L9.41 14.59L0 12L9.41 9.41L12 0Z"/>
-            </svg>`;
-        const btn = logoContainer.querySelector('svg');
-        btn?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            this.executeGeminiScript(config, "");
-        });
-
-        const input = parent.createEl('input', { type: 'text', placeholder: 'Type a prompt...' });
-        Object.assign(input.style, {
-            width: '100%', borderRadius: '24px', border: '2px solid #000000',
-            padding: '8px 16px', backgroundColor: '#FFFFFF', color: '#000000',
-            outline: 'none', boxSizing: 'border-box'
-        });
-        input.addEventListener('click', (e) => e.stopPropagation());
-        input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                const promptText = input.value.trim();
-                this.executeGeminiScript(config, promptText);
-                input.value = '';
-            }
-        });
-
-        if (isExpanded) {
-            const syncBtn = parent.createEl('button', { text: '🔄 Sync .py' });
-            syncBtn.style.cssText = 'font-size:10px; padding:4px 8px; border-radius:6px; border:none; cursor:pointer; margin-top:6px; align-self:center; background:rgba(0,0,0,0.7); color:#fff;';
-            syncBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                this.syncScriptConfig(config);
-            });
-
-            const history = config.settings.promptHistory || [];
-            if (history.length > 0) {
-                const historyBox = parent.createDiv();
-                historyBox.style.cssText = 'margin-top:6px; max-height:70px; overflow-y:auto; font-size:9px; background:rgba(255,255,255,0.45); border-radius:6px; padding:4px;';
-                historyBox.createEl('div', { text: 'Prompt history (one-way):' }).style.cssText =
-                    'font-weight:bold; margin-bottom:2px;';
-                history.forEach(p => {
-                    const row = historyBox.createDiv({ text: `• ${p.text}` });
-                    row.setAttribute('title', new Date(p.timestamp).toLocaleString());
-                    row.style.cssText = 'overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
-                });
-            }
-        }
-    }
-
-    findScriptInVault(scriptName) {
-        const direct = this.app.vault.getAbstractFileByPath(scriptName);
-        if (direct instanceof obsidian.TFile) return direct;
-        const baseName = scriptName.split('/').pop();
-        const allFiles = this.app.vault.getAllLoadedFiles().filter(f => f instanceof obsidian.TFile);
-        return allFiles.find(f => f.name === baseName) || null;
-    }
-
-    executeGeminiScript(config, prompt) {
-        const scriptName = config.settings?.scriptPath || 'gemini_brain.py';
-        const scriptFile = this.findScriptInVault(scriptName);
-        if (!scriptFile) {
-            new obsidian.Notice(`Script "${scriptName}" not found in the vault. Check the name in the widget configuration.`);
-            return;
-        }
-
-        if (prompt) {
-            config.settings.promptHistory = config.settings.promptHistory || [];
-            config.settings.promptHistory.unshift({ text: prompt, timestamp: new Date().toISOString() });
-            config.settings.promptHistory = config.settings.promptHistory.slice(0, 10);
-            this.saveConfigToVault();
-            this.renderLayout();
-        }
-
-        new obsidian.Notice('Starting Second Brain Gemini processing...');
-        const vaultBasePath = this.app.vault.adapter.getBasePath();
-        const fullScriptPath = path.join(vaultBasePath, scriptFile.path);
-        const command = `python "${fullScriptPath}" --prompt "${prompt.replace(/"/g, '\\"')}"`;
-
-        child_process.exec(command, (error, stdout, stderr) => {
-            if (error) {
-                if (error.code === 'ENOENT' || /not recognized|comando non trovato|command not found/i.test(error.message)) {
-                    new obsidian.Notice('Command "python" not found in system PATH. Install Python and make sure it is accessible from the command line, then try again.');
-                } else {
-                    new obsidian.Notice(`Python execution error: ${error.message}`);
-                }
-                console.error(stderr);
-                return;
-            }
-            new obsidian.Notice(`Gemini Brain completed!\n${stdout}`);
-            this.pushHistoryEntry(`Gemini Brain executed (script: ${scriptFile.path}) with prompt: "${prompt}"`);
-            this.saveConfigToVault();
-        });
-    }
-
-    async syncScriptConfig(config) {
-        const scriptName = config.settings?.scriptPath || 'gemini_brain.py';
-        const scriptFile = this.findScriptInVault(scriptName);
-        if (!scriptFile) {
-            new obsidian.Notice(`Script "${scriptName}" not found in the vault.`);
-            return;
-        }
-        let content = await this.app.vault.read(scriptFile);
-        const desired = {
-            API_KEY: config.settings.apiKey || '',
-            RAW_DIR: config.settings.rawFolderPath || '',
-            WIKI_DIR: config.settings.wikiFolderPath || ''
-        };
-        let changed = false;
-        Object.entries(desired).forEach(([key, value]) => {
-            if (!value) return;
-            const regex = new RegExp(`^(${key}\\s*=\\s*)["'][^"']*["']`, 'm');
-            if (regex.test(content)) {
-                const updated = content.replace(regex, `$1"${value}"`);
-                if (updated !== content) { content = updated; changed = true; }
-            }
-        });
-        if (!changed) {
-            new obsidian.Notice('The .py file is already aligned with the widget configuration (or the fields are empty).');
-            return;
-        }
-        await this.app.vault.modify(scriptFile, content);
-        this.pushHistoryEntry(`Script .py synced: ${scriptFile.path}`);
-        await this.saveConfigToVault();
-        new obsidian.Notice(`Script "${scriptFile.name}" updated with the widget values.`);
-    }
-
-    async moveFileToRawFolder(config, filePath) {
-        const file = this.app.vault.getAbstractFileByPath(filePath);
-        if (!(file instanceof obsidian.TFile)) {
-            new obsidian.Notice('File not found for moving.');
-            return;
-        }
-        const rawFolder = (config.settings.rawFolderPath || '00_RAW').replace(/\/+$/, '').replace(/^\/+/, '');
-        await this.ensureFolderExists(rawFolder);
-        const destPath = `${rawFolder}/${file.name}`;
-        try {
-            await this.app.fileManager.renameFile(file, destPath);
-            new obsidian.Notice(`Moved "${file.name}" to ${rawFolder}/`);
-        } catch (e) {
-            new obsidian.Notice(`File move error: ${e.message}`);
-            console.error(e);
-        }
     }
 
     // ======================================================================
@@ -979,7 +847,7 @@ class DashboardShellView extends obsidian.ItemView {
     // ======================================================================
     buildOpenFileWidget(parent, config) {
         const title = config.customName ||
-            (FILE_TYPE_OPTIONS.find(f => f.id === config.settings.fileType)?.label) || 'Apri File';
+            (FILE_TYPE_OPTIONS.find(f => f.id === config.settings.fileType)?.label) || 'Open file';
         parent.createEl('div', { text: title }).style.cssText =
             'font-size:11px; font-weight:bold; color:#000; margin-bottom:4px; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
 
@@ -1038,9 +906,12 @@ class DashboardShellView extends obsidian.ItemView {
         const ext = FILE_TYPE_EXTENSIONS[fileType];
 
         if (fileType === 'graph') {
-            const executed = this.app.commands?.executeCommandById?.('graph:open');
-            if (!executed) {
-                new obsidian.Notice('Cannot open Graph view: command not available in this version of Obsidian.');
+            const graphLeaf = this.app.workspace.getLeaf(true);
+            try {
+                await graphLeaf.setViewState({ type: 'graph', active: true });
+                this.app.workspace.revealLeaf(graphLeaf);
+            } catch (e) {
+                new obsidian.Notice('Cannot open Graph view in this version of Obsidian.');
             }
             return;
         }
@@ -1052,9 +923,6 @@ class DashboardShellView extends obsidian.ItemView {
             }
             this.openWebUrl(url);
             return;
-        }
-        if (fileType === 'base' && !this.app.internalPlugins?.plugins?.bases) {
-            new obsidian.Notice('Warning: the "Base" type requires an Obsidian version with the Bases plugin enabled.');
         }
 
         const destFolder = (config.settings.destinationFolder || '').replace(/\/+$/, '').replace(/^\/+/, '');
@@ -1208,7 +1076,11 @@ class DashboardShellView extends obsidian.ItemView {
             this.displayFileInWindowWidget(config.settings.targetWindowId, filePath);
             return;
         }
-        const vaultBasePath = this.app.vault.adapter.getBasePath();
+        const vaultBasePath = this.getVaultBasePath();
+        if (!vaultBasePath) {
+            new obsidian.Notice('Running scripts requires a local (desktop) vault.');
+            return;
+        }
         const fullPath = path.join(vaultBasePath, filePath);
         new obsidian.Notice(`Running ${path.basename(filePath)}...`);
         child_process.exec(`${runner} "${fullPath}"`, (error, stdout, stderr) => {
@@ -1547,12 +1419,8 @@ class DashboardShellView extends obsidian.ItemView {
     }
 
     openInSystemBrowser(url) {
-        try {
-            require('electron').shell.openExternal(url);
-        } catch (e) {
-            window.open(url, '_blank');
-        }
-        new obsidian.Notice('Web Viewer not available: opened in system browser. You can enable "Web viewer" in Settings > Core plugins to open it inside Obsidian.');
+        window.open(url, '_blank');
+        new obsidian.Notice('Web viewer not available: opened in the system browser. You can enable "Web viewer" in Settings > Core plugins to open it inside Obsidian.');
     }
 
     async ensureFolderExists(folderPath) {
@@ -1934,7 +1802,7 @@ class DashboardShellView extends obsidian.ItemView {
     }
 
     async importConfigFromFile(file) {
-        if (!confirm(`Importare "${file.name}"? La configurazione attuale della dashboard verra' sostituita.`)) return;
+        if (!(await confirmAction(this.app, `Import "${file.name}"? The current dashboard configuration will be replaced.`))) return;
         try {
             const content = await this.app.vault.read(file);
             const parsed = JSON.parse(content);
@@ -1979,7 +1847,7 @@ class DashboardShellView extends obsidian.ItemView {
                     fileType: 'note',
                     codeType: 'py',
                     targetWindowId: null,
-                    templateFolder: pd.defaultTemplateFolder || 'Vault/Cartella_Modelli_01',
+                    templateFolder: pd.defaultTemplateFolder || 'Templates',
                     templateName: '',
                     destinationFolder: '',
                     searchScope: '',
@@ -2209,34 +2077,6 @@ class DashboardShellView extends obsidian.ItemView {
 
                 renderWindowPicker();
 
-            } else if (draft.type === 'gemini-brain') {
-                if (!draft.settings.scriptPath) draft.settings.scriptPath = 'gemini_brain.py';
-                if (!draft.settings.rawFolderPath) draft.settings.rawFolderPath = pd.defaultRawFolder || '00_RAW';
-                if (!draft.settings.wikiFolderPath) draft.settings.wikiFolderPath = pd.defaultWikiFolder || '01_WIKI';
-                if (draft.settings.apiKey === undefined) draft.settings.apiKey = '';
-
-                const makeField = (label, value, placeholder, onInput) => {
-                    sectionLabel(fieldsCol, label);
-                    const inputEl = fieldsCol.createEl('input', { type: 'text', value: value || '', placeholder: placeholder || '' });
-                    inputEl.style.cssText = 'width:100%; box-sizing:border-box; border:2px solid ' +
-                        theme.primary + '; border-radius:8px; padding:6px; background:#FFFFFF;';
-                    inputEl.addEventListener('input', () => onInput(inputEl.value));
-                    return inputEl;
-                };
-
-                makeField('Script file name (.py)', draft.settings.scriptPath, 'gemini_brain.py',
-                    v => { draft.settings.scriptPath = v; });
-                makeField('Raw files folder (RAW)', draft.settings.rawFolderPath, '00_RAW',
-                    v => { draft.settings.rawFolderPath = v; });
-                makeField('Wiki output folder', draft.settings.wikiFolderPath, '01_WIKI',
-                    v => { draft.settings.wikiFolderPath = v; });
-                makeField('Gemini API Key (optional)', draft.settings.apiKey, 'Lascia vuoto per non modificarla',
-                    v => { draft.settings.apiKey = v; });
-
-                fieldsCol.createEl('div', {
-                    text: 'These values do not immediately modify the .py file: use the "🔄 Sync .py" button on the widget (visible when resized beyond 1x1) to apply only the filled fields.'
-                }).style.cssText = 'color:#FFFFFF; font-size:11px; line-height:1.4; margin-top:4px;';
-
             } else if (draft.type === 'new-window') {
                 fieldsCol.createEl('div', {
                     text: 'Creates an empty Window panel. The "Custom name" set in the right column will be the identifier you select in "Open File"/"Run Code"/"Search Bar" buttons to decide where to display files (e.g. Window_1, Window_2...).'
@@ -2265,13 +2105,6 @@ class DashboardShellView extends obsidian.ItemView {
 
             const row = styleCol.createDiv();
             row.style.cssText = 'display:flex; align-items:flex-start; gap:10px; margin-top:6px;';
-
-            if (draft.type === 'gemini-brain') {
-                row.style.display = 'none';
-                styleCol.createEl('div', {
-                    text: 'This widget\'s colors automatically follow the dashboard theme (⚙ icon in the status bar > Change dashboard bar color).'
-                }).style.cssText = 'color:#FFFFFF; font-size:11px; line-height:1.4; margin-top:4px;';
-            }
 
             const iconBox = row.createDiv();
             iconBox.createEl('div', { text: 'Custom icon' }).style.cssText =
@@ -2316,7 +2149,7 @@ class DashboardShellView extends obsidian.ItemView {
             });
 
             const updatePreview = () => {
-                const effectiveColorKey = draft.type === 'gemini-brain' ? this.state.activeTheme : draft.color;
+                const effectiveColorKey = draft.color;
                 previewBox.style.backgroundColor = this.resolveTheme(effectiveColorKey).secondary;
                 previewBox.empty();
                 const typeDef = WIDGET_TYPES.find(t => t.id === draft.type);
@@ -2420,9 +2253,6 @@ class DashboardShellView extends obsidian.ItemView {
             const count = this.state.widgets.filter(w => w.type === 'new-window').length;
             customName = `Window_${count + 1}`;
         }
-        if (draft.type === 'gemini-brain') {
-            draft.color = this.state.activeTheme;
-        }
         const newWidget = {
             id: `${draft.type}_${Date.now()}`,
             type: draft.type,
@@ -2441,9 +2271,9 @@ class DashboardShellView extends obsidian.ItemView {
     async commitWidgetEdit(existingConfig, draft) {
         existingConfig.customName = draft.customName;
         existingConfig.customIcon = draft.customIcon;
-        existingConfig.color = draft.type === 'gemini-brain' ? this.state.activeTheme : draft.color;
+        existingConfig.color = draft.color;
         existingConfig.settings = draft.settings;
-        this.pushHistoryEntry(`Widget modificato: ${existingConfig.type}${existingConfig.customName ? ` ("${existingConfig.customName}")` : ''}`);
+        this.pushHistoryEntry(`Widget edited: ${existingConfig.type}${existingConfig.customName ? ` ("${existingConfig.customName}")` : ''}`);
         await this.saveConfigToVault();
         this.renderLayout();
         new obsidian.Notice('Changes saved.');
@@ -2466,7 +2296,7 @@ class DashboardShellView extends obsidian.ItemView {
         const historyText = (this._changeLog && this._changeLog.length > 0)
             ? this._changeLog.join('\n')
             : '(no recent entries)';
-        const fileContent = `---\n${jsonState}\n---\n\n# Dashboard Change Log (ultime ${this._changeLog?.length || 0})\n${historyText}`;
+        const fileContent = `---\n${jsonState}\n---\n\n# Dashboard Change Log (last ${this._changeLog?.length || 0})\n${historyText}`;
         const existingFile = this.app.vault.getAbstractFileByPath(fileName);
         if (existingFile instanceof obsidian.TFile) {
             await this.app.vault.modify(existingFile, fileContent);
@@ -2484,11 +2314,12 @@ class DashboardShellView extends obsidian.ItemView {
             if (yamlMatch) {
                 try {
                     this.state = Object.assign(this.state, JSON.parse(yamlMatch[1]));
+                    this.state.widgets = (this.state.widgets || []).filter(w => w.type !== 'gemini-brain');
                 } catch (e) {
                     console.error("Configuration parsing error", e);
                 }
             }
-            const historyMatch = content.match(/# Cronologia Modifiche Dashboard[^\n]*\n([\s\S]*)/);
+            const historyMatch = content.match(/# (?:Dashboard Change Log|Cronologia Modifiche Dashboard)[^\n]*\n([\s\S]*)/);
             if (historyMatch) {
                 this._changeLog = historyMatch[1]
                     .split('\n')
@@ -2511,7 +2342,7 @@ class DashBoarderSettingTab extends obsidian.PluginSettingTab {
     display() {
         const { containerEl } = this;
         containerEl.empty();
-        containerEl.createEl('h2', { text: 'DashBoarder Settings' });
+        new obsidian.Setting(containerEl).setName('Defaults').setHeading();
         containerEl.createEl('p', {
             text: 'Values used as defaults when configuring a new widget. They do not affect existing dashboards.'
         });
@@ -2523,24 +2354,6 @@ class DashBoarderSettingTab extends obsidian.PluginSettingTab {
                 .setValue(this.plugin.settings.defaultTemplateFolder)
                 .onChange(async (value) => {
                     this.plugin.settings.defaultTemplateFolder = value;
-                    await this.plugin.saveSettings();
-                }));
-
-        new obsidian.Setting(containerEl)
-            .setName('Default RAW folder (Second Brain Gemini)')
-            .addText(text => text
-                .setValue(this.plugin.settings.defaultRawFolder)
-                .onChange(async (value) => {
-                    this.plugin.settings.defaultRawFolder = value;
-                    await this.plugin.saveSettings();
-                }));
-
-        new obsidian.Setting(containerEl)
-            .setName('Default WIKI folder (Second Brain Gemini)')
-            .addText(text => text
-                .setValue(this.plugin.settings.defaultWikiFolder)
-                .onChange(async (value) => {
-                    this.plugin.settings.defaultWikiFolder = value;
                     await this.plugin.saveSettings();
                 }));
 
