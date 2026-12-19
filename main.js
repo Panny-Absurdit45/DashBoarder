@@ -130,7 +130,7 @@ class DashboardShellView extends obsidian.ItemView {
 
     getViewType() { return VIEW_TYPE_DASHBOARD; }
     getDisplayText() { return 'DashBoarder'; }
-    getIcon() { return 'layout-grid'; }
+    getIcon() { return 'layout-grid-plus'; }
 
     getVaultBasePath() {
         const adapter = this.app.vault.adapter;
@@ -2372,6 +2372,8 @@ class DashBoarderSettingTab extends obsidian.PluginSettingTab {
 
 class DashBoarderPlugin extends obsidian.Plugin {
     async onload() {
+        obsidian.addIcon('layout-grid-plus', `<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="scale(4.16)"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/><path d="M14 17.5h7"/><path d="M17.5 14v7"/></g>`);
+
         this.settings = Object.assign({}, DEFAULT_PLUGIN_SETTINGS, await this.loadData());
         this.addSettingTab(new DashBoarderSettingTab(this.app, this));
 
@@ -2379,7 +2381,7 @@ class DashBoarderPlugin extends obsidian.Plugin {
             VIEW_TYPE_DASHBOARD,
             (leaf) => new DashboardShellView(leaf, this)
         );
-        this.addRibbonIcon('layout-grid', 'Open DashBoarder', () => {
+        this.addRibbonIcon('layout-grid-plus', 'Open DashBoarder', () => {
             this.activateView();
         });
     }
