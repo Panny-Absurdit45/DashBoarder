@@ -105,4 +105,4 @@ The plugin is plain JavaScript with no build step. Edit `main.js` and `styles.cs
 
 ## License
 
-[MIT](LICENSE) – made by [Panny](https://github.com/Panny-Absurdit45).
+[MIT](LICENSE) – made by [Panny-Absurdit45](https://github.com/Panny-Absurdit45).
