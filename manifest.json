@@ -2,7 +2,7 @@
   "id": "dashboarder",
   "name": "DashBoarder",
   "version": "1.0.0",
-  "minAppVersion": "1.15.1",
+  "minAppVersion": "1.4.0",
   "description": "A phone-style home screen for your vault: a 10x5 grid of configurable widgets for notes, files, code, search and more.",
   "author": "panny-absurdit45",
   "authorUrl": "https://main.pannyabsurdit45.workers.dev",
