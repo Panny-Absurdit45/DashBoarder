@@ -102,6 +102,7 @@ Open *Settings → Community plugins → Browse*, search for **DashBoarder**, th
 ## Development
 
 The plugin is plain JavaScript with no build step. If you want to modify the plugin for whatever you need, edit `main.js` and `styles.css`, then reload Obsidian.
+The current settings of the dashboard are saved in a file called "Dashboard_Config.md", if you uninstall the plugin and reinstall it, or copy that .md file in a different vault and install the plugin there, the new dashboard's settings will sync with that already existing file.
 
 ## ⚠️ Disclaimer
 
