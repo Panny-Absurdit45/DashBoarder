@@ -2137,7 +2137,7 @@ class DashboardShellView extends obsidian.ItemView {
                 });
             });
 
-            styleCol.createEl('div', { text: 'Anteprima' }).style.cssText =
+            styleCol.createEl('div', { text: 'Preview' }).style.cssText =
                 'color:#FFFFFF; font-weight:bold; font-size:12px; margin-top:10px;';
             const previewBox = styleCol.createDiv();
             Object.assign(previewBox.style, {
