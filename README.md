@@ -101,7 +101,11 @@ Open *Settings → Community plugins → Browse*, search for **DashBoarder**, th
 
 ## Development
 
-The plugin is plain JavaScript with no build step. Edit `main.js` and `styles.css`, then reload Obsidian. To publish a release, set the new version in `manifest.json` and `versions.json`, then push a tag with exactly that version (for example `1.0.1`, without a `v`). The included GitHub Actions workflow attaches `main.js`, `manifest.json` and `styles.css` to the release.
+The plugin is plain JavaScript with no build step. If you want to modify the plugin for whatever you need, edit `main.js` and `styles.css`, then reload Obsidian.
+
+## ⚠️ Disclaimer
+
+This plugin is still under developement, it may have errors and will change over time. 
 
 ## License
 
